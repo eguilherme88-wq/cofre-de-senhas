@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Cofre de senhas</title>
+<script>
+  // Aplica o tema salvo antes da pintura para evitar flash
+  (function () {
+    try {
+      var t = localStorage.getItem("cofre.theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F3F5F8; --surface:#FFFFFF; --surface-2:#F8FAFC; --ink:#0F172A; --ink-2:#334155; --muted:#64748B;
+  --line:#E2E8F0; --line-strong:#CBD5E1; --accent:#2451D6; --accent-ink:#FFFFFF; --accent-soft:#E8EEFC;
+  --ok:#15803D; --ok-soft:#DCFCE7; --warn:#B45309; --bad:#C2410C; --bad-soft:#FFEDD5; --field:#FFFFFF;
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.06);
+  --shadow-lg:0 24px 64px rgba(15,23,42,.18);
+  --radius:12px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A0F16; --surface:#111822; --surface-2:#0D131B; --ink:#E5EAF1; --ink-2:#C2CBD7; --muted:#8B97A8;
+    --line:#1E2835; --line-strong:#2C3848; --accent:#6E8EFF; --accent-ink:#0A0F16; --accent-soft:#18223A;
+    --ok:#4ADE80; --ok-soft:#10291B; --warn:#FBBF24; --bad:#FB923C; --bad-soft:#2B1A10; --field:#0D131B;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.25);
+    --shadow-lg:0 24px 64px rgba(0,0,0,.55);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0A0F16; --surface:#111822; --surface-2:#0D131B; --ink:#E5EAF1; --ink-2:#C2CBD7; --muted:#8B97A8;
+  --line:#1E2835; --line-strong:#2C3848; --accent:#6E8EFF; --accent-ink:#0A0F16; --accent-soft:#18223A;
+  --ok:#4ADE80; --ok-soft:#10291B; --warn:#FBBF24; --bad:#FB923C; --bad-soft:#2B1A10; --field:#0D131B;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.25);
+  --shadow-lg:0 24px 64px rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01";
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);transition:background-color .2s}
+button,input,select,textarea{font:inherit;color:inherit}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Buttons & fields ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;border:1px solid var(--line);background:var(--surface);
+  height:36px;padding:0 .85rem;border-radius:8px;cursor:pointer;font-weight:500;white-space:nowrap;color:var(--ink-2);transition:background .15s,border-color .15s,color .15s}
+.btn:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--ink)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.primary:hover{filter:brightness(1.07);background:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad)}
+.btn.danger:hover{background:var(--bad-soft);border-color:var(--bad)}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{background:var(--surface-2);border-color:var(--line)}
+.btn.sq{width:36px;padding:0}
+.btn.sm{height:30px;padding:0 .6rem;font-size:.8rem;border-radius:7px}
+.btn.sm.sq{width:30px}
+label{display:block;font-size:.8rem;font-weight:600;color:var(--ink-2);margin:0 0 .35rem}
+.field{width:100%;height:40px;background:var(--field);border:1px solid var(--line-strong);border-radius:8px;padding:0 .75rem;transition:border-color .15s,box-shadow .15s}
+.field::placeholder{color:var(--muted);opacity:.8}
+.field:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+textarea.field{height:auto;min-height:5rem;padding:.6rem .75rem;resize:vertical}
+select.field{appearance:none;padding-right:2rem;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right .7rem center}
+.err{color:var(--bad);font-size:.85rem;min-height:1.3em;margin:0}
+.small{font-size:.8rem;color:var(--muted)}
+.stack>*+*{margin-top:1rem}
+
+/* ---------- Corner controls (lock screen) ---------- */
+.corner{position:fixed;top:calc(1rem + env(safe-area-inset-top,0px));right:1rem;display:flex;gap:.4rem;z-index:5}
+
+/* ---------- Lock screen ---------- */
+#lock{min-height:100%;display:grid;place-items:center;padding:4.5rem 1.25rem 2rem;
+  background:radial-gradient(1200px 600px at 50% -10%,var(--accent-soft),transparent 60%)}
+.lockcard{width:100%;max-width:26rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:2rem}
+.logo{width:44px;height:44px;border-radius:11px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;margin-bottom:1.4rem}
+.logo svg{width:22px;height:22px;stroke-width:2}
+.unlocking .logo{animation:pulse .45s ease-in-out}
+@keyframes pulse{50%{transform:scale(1.12)}}
+@media (prefers-reduced-motion: reduce){.unlocking .logo{animation:none}}
+.lockcard h1{font-size:1.4rem;line-height:1.25;font-weight:700;letter-spacing:-.015em;margin:0 0 .35rem}
+.lockcard>p{color:var(--muted);margin:0 0 1.6rem}
+.pwwrap{position:relative}
+.pwwrap .field{padding-right:2.8rem}
+.pwwrap .peek{position:absolute;right:3px;top:3px;height:34px;width:34px;border:0;background:transparent;color:var(--muted);border-radius:6px;cursor:pointer;display:grid;place-items:center}
+.pwwrap .peek:hover{color:var(--ink);background:var(--surface-2)}
+.lockfoot{display:flex;align-items:center;gap:.5rem;margin-top:1.4rem;padding-top:1.1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.78rem}
+.lockfoot svg{width:14px;height:14px}
+
+/* ---------- App shell ---------- */
+.topbar{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1120px;margin:0 auto;height:60px;padding:0 1.25rem;display:flex;align-items:center;gap:.5rem}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:700;font-size:.98rem;letter-spacing:-.01em;margin-right:auto;white-space:nowrap;min-width:0}
+.brand .logo{width:30px;height:30px;border-radius:8px;margin:0}
+.brand .logo svg{width:16px;height:16px}
+.vsep{width:1px;height:22px;background:var(--line);margin:0 .25rem}
+
+main.wrap{max-width:1120px;margin:0 auto;padding:1.75rem 1.25rem 4rem}
+.pagehead{display:flex;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem}
+.pagehead h1{font-size:1.5rem;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2}
+.pagehead p{margin:.25rem 0 0;color:var(--muted)}
+.pagehead .grow{flex:1;min-width:14rem}
+
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-bottom:1.25rem}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.9rem 1rem;box-shadow:var(--shadow)}
+.stat .k{font-size:.75rem;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.stat .n{font-size:1.45rem;font-weight:700;letter-spacing:-.02em;margin-top:.15rem;font-variant-numeric:tabular-nums}
+.stat .n.warn{color:var(--warn)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.toolbar{display:flex;gap:.6rem;flex-wrap:wrap;padding:.85rem;border-bottom:1px solid var(--line)}
+.search{position:relative;flex:1 1 16rem}
+.search svg{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search .field{padding-left:2.25rem;padding-right:2.5rem}
+.search kbd{position:absolute;right:.6rem;top:50%;transform:translateY(-50%);font:500 .72rem "JetBrains Mono",monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:.05rem .35rem;background:var(--surface-2)}
+.toolbar select.field{flex:0 1 13rem}
+.count{color:var(--muted);font-size:.8rem;margin:0;padding:.55rem 1rem;background:var(--surface-2);border-bottom:1px solid var(--line)}
+
+.thead,.row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.2fr) 44px;gap:1rem;align-items:center;padding:0 1rem}
+.thead{height:36px;font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--line)}
+.group-h{display:flex;align-items:center;gap:.5rem;padding:.55rem 1rem;font-size:.75rem;font-weight:600;color:var(--ink-2);background:var(--surface-2);border-bottom:1px solid var(--line)}
+.group-h .badge{font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:0 .45rem;font-size:.7rem}
+.row{min-height:62px;padding-top:.6rem;padding-bottom:.6rem;border-bottom:1px solid var(--line);transition:background .12s}
+.row:hover{background:var(--surface-2)}
+.list>section:last-child .row:last-child{border-bottom:0}
+.sys{display:flex;align-items:center;gap:.75rem;min-width:0}
+.av{width:34px;height:34px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:.8rem;flex:none;letter-spacing:.02em}
+.sys .t{min-width:0}
+.sys strong{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sys a,.sys .small{display:flex;align-items:center;gap:.25rem;color:var(--muted);font-size:.78rem;text-decoration:none;overflow:hidden;white-space:nowrap}
+.sys a span{overflow:hidden;text-overflow:ellipsis}
+.sys a svg{width:12px;height:12px}
+.sys a:hover{color:var(--accent)}
+.cell{display:flex;align-items:center;gap:.25rem;min-width:0}
+.cell .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.cell .btn{opacity:.75}
+.row:hover .cell .btn,.cell .btn:focus-visible{opacity:1}
+.pw{letter-spacing:.05em;font-size:.85rem}
+.lbl{display:none}
+
+.empty{padding:3.5rem 1.5rem;text-align:center}
+.empty .logo{margin:0 auto 1rem;background:var(--accent-soft);color:var(--accent)}
+.empty h2{font-size:1.1rem;margin:0 0 .35rem}
+.empty p{color:var(--muted);margin:0 auto 1.2rem;max-width:26rem}
+
+@media (max-width:760px){
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+  .stat{padding:.7rem .75rem}.stat .n{font-size:1.2rem}
+  .thead{display:none}
+  .row{grid-template-columns:1fr auto;grid-template-areas:"sys act" "usr usr" "pwd pwd";row-gap:.4rem;padding-top:.8rem;padding-bottom:.8rem}
+  .row .sys{grid-area:sys}.row .usr{grid-area:usr}.row .pwd{grid-area:pwd}.row .actions{grid-area:act}
+  .row .usr,.row .pwd{padding-left:calc(34px + .75rem)}
+  .lbl{display:inline;font-size:.72rem;color:var(--muted);width:3.6rem;flex:none}
+  .cell .btn{opacity:1}
+  .hide-sm{display:none!important}
+}
+@media (max-width:520px){
+  .topbar-in{padding:0 .75rem;gap:.25rem}
+  main.wrap{padding:1.25rem .75rem 3rem}
+  .pagehead .btn.primary{width:100%}
+}
+
+/* ---------- Dialog ---------- */
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:0;box-shadow:var(--shadow-lg);
+  width:min(36rem,calc(100% - 2rem));max-height:calc(100% - 2rem - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+dialog::backdrop{background:rgba(8,12,20,.55);backdrop-filter:blur(3px)}
+dialog[open]{animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@media (prefers-reduced-motion: reduce){dialog[open]{animation:none}}
+.dlg-head{display:flex;align-items:center;gap:.75rem;padding:1.1rem 1.4rem;border-bottom:1px solid var(--line)}
+.dlg-head h2{margin:0;font-size:1.05rem;font-weight:700;margin-right:auto}
+.dlg-body{padding:1.3rem 1.4rem}
+.dlg-foot{display:flex;gap:.6rem;justify-content:flex-end;padding:1rem 1.4rem;border-top:1px solid var(--line);background:var(--surface-2);flex-wrap:wrap}
+.dlg-foot .left{margin-right:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}}
+.pwline{display:flex;gap:.4rem}
+.pwline .field{flex:1}
+.meter{display:flex;align-items:center;gap:.6rem;margin-top:.5rem}
+.meter .bar{flex:1;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--bad);transition:width .2s,background .2s}
+.meter .small{min-width:5.5rem;text-align:right;font-weight:500}
+.gen{border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:.75rem .85rem;margin-top:.7rem;display:flex;flex-wrap:wrap;gap:.6rem 1.1rem;align-items:center;font-size:.82rem}
+.gen label{display:flex;align-items:center;gap:.4rem;margin:0;font-weight:500;color:var(--ink-2)}
+.gen input[type=range]{width:7.5rem;accent-color:var(--accent)}
+.gen input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
+.note{display:flex;gap:.6rem;background:var(--accent-soft);color:var(--ink-2);border-radius:10px;padding:.8rem .9rem;font-size:.85rem;margin:0 0 1.2rem}
+.note svg{color:var(--accent);margin-top:.1rem}
+.divider{height:1px;background:var(--line);margin:1.3rem 0}
+
+/* ---------- Toast ---------- */
+#toast{position:fixed;left:50%;bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(calc(100% + 3rem));visibility:hidden;display:flex;align-items:center;gap:.5rem;
+  background:var(--ink);color:var(--bg);padding:.65rem 1rem;border-radius:10px;font-weight:500;font-size:.85rem;transition:transform .22s,visibility 0s .22s;z-index:20;max-width:calc(100% - 2rem);box-shadow:var(--shadow-lg)}
+#toast.show{transform:translateX(-50%) translateY(0);visibility:visible;transition:transform .22s}
+</style>
+</head>
+<body>
+
+<!-- Ícones -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.4 7.5 9.5 4.3-1.1 7.5-5 7.5-9.5V6L12 3z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.9 3.9M6.6 6.6C3.6 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M3 3l18 18M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m15 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2zM4 20 14 10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+</svg>
+
+<!-- Controles de tema e tela cheia na tela de bloqueio -->
+<div class="corner" id="lockCorner">
+  <button class="btn sq" data-theme-toggle title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro"><svg class="i"><use href="#i-moon"/></svg></button>
+  <button class="btn sq" data-fs-toggle title="Tela cheia" aria-label="Tela cheia"><svg class="i"><use href="#i-expand"/></svg></button>
+</div>
+
+<!-- Tela de bloqueio -->
+<section id="lock">
+  <form class="lockcard" id="lockForm" autocomplete="off">
+    <div class="logo" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg></div>
+    <h1 id="lockTitle">Cofre de senhas</h1>
+    <p id="lockText">Digite sua senha mestra para abrir o cofre.</p>
+    <div class="stack">
+      <div>
+        <label for="master">Senha mestra</label>
+        <div class="pwwrap">
+          <input class="field" type="password" id="master" required autocomplete="current-password">
+          <button type="button" class="peek" data-peek="#master" aria-label="Mostrar senha"><svg class="i"><use href="#i-eye"/></svg></button>
+        </div>
+      </div>
+      <div id="confirmWrap" hidden>
+        <label for="master2">Confirme a senha mestra</label>
+        <input class="field" type="password" id="master2" autocomplete="new-password">
+      </div>
+      <p class="err" id="lockErr" role="alert"></p>
+      <button class="btn primary" type="submit" id="lockBtn" style="width:100%;height:42px">Abrir cofre</button>
+      <p class="small" id="lockHint"></p>
+    </div>
+    <div class="lockfoot"><svg class="i"><use href="#i-shield"/></svg>AES-256-GCM · PBKDF2 · dados só neste navegador</div>
+  </form>
+</section>
+
+<!-- App -->
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand"><span class="logo" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg></span>Cofre de senhas</div>
+      <button class="btn ghost" id="btnBackup" title="Backup"><svg class="i"><use href="#i-db"/></svg><span class="hide-sm">Backup</span></button>
+      <button class="btn ghost" id="btnMaster" title="Trocar senha mestra"><svg class="i"><use href="#i-key"/></svg><span class="hide-sm">Senha mestra</span></button>
+      <span class="vsep hide-sm"></span>
+      <button class="btn ghost sq" data-theme-toggle title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro"><svg class="i"><use href="#i-moon"/></svg></button>
+      <button class="btn ghost sq" data-fs-toggle title="Tela cheia" aria-label="Tela cheia"><svg class="i"><use href="#i-expand"/></svg></button>
+      <button class="btn" id="btnLock" title="Bloquear (Ctrl+L)"><svg class="i"><use href="#i-lock"/></svg><span class="hide-sm">Bloquear</span></button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="pagehead">
+      <div class="grow">
+        <h1>Sistemas</h1>
+        <p>Acessos guardados com criptografia local.</p>
+      </div>
+      <button class="btn primary" id="btnNew"><svg class="i"><use href="#i-plus"/></svg>Adicionar sistema</button>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat"><div class="k">Sistemas</div><div class="n" id="sTotal">0</div></div>
+      <div class="stat"><div class="k">Categorias</div><div class="n" id="sCats">0</div></div>
+      <div class="stat"><div class="k">Senhas fracas</div><div class="n" id="sWeak">0</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="toolbar">
+        <div class="search">
+          <svg class="i"><use href="#i-search"/></svg>
+          <input class="field" type="search" id="q" placeholder="Buscar sistema, usuário ou URL" aria-label="Buscar">
+          <kbd class="hide-sm">/</kbd>
+        </div>
+        <select class="field" id="catFilter" aria-label="Filtrar por categoria"></select>
+      </div>
+      <p class="count" id="count"></p>
+      <div class="thead" id="thead"><div>Sistema</div><div>Usuário</div><div>Senha</div><div></div></div>
+      <div class="list" id="list"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Diálogo: entrada -->
+<dialog id="dlgEntry">
+  <form id="entryForm" method="dialog" autocomplete="off">
+    <div class="dlg-head">
+      <h2 id="entryTitle">Adicionar sistema</h2>
+      <button type="button" class="btn ghost sq" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dlg-body stack">
+      <div class="grid2">
+        <div><label for="fName">Sistema</label><input class="field" id="fName" required placeholder="Ex.: ERP financeiro"></div>
+        <div><label for="fCat">Categoria</label><input class="field" id="fCat" list="catList" placeholder="Ex.: Produção"><datalist id="catList"></datalist></div>
+      </div>
+      <div><label for="fUrl">Endereço (URL)</label><input class="field" id="fUrl" placeholder="https://sistema.empresa.com.br"></div>
+      <div><label for="fUser">Usuário</label><input class="field" id="fUser" autocomplete="off"></div>
+      <div>
+        <label for="fPass">Senha</label>
+        <div class="pwline">
+          <input class="field mono" id="fPass" type="password" autocomplete="new-password">
+          <button type="button" class="btn sq" id="fShow" title="Mostrar senha" aria-label="Mostrar senha"><svg class="i"><use href="#i-eye"/></svg></button>
+          <button type="button" class="btn" id="fGen"><svg class="i"><use href="#i-wand"/></svg>Gerar</button>
+        </div>
+        <div class="meter" aria-hidden="true"><div class="bar"><i id="meterBar"></i></div><span class="small" id="meterText"></span></div>
+        <div class="gen">
+          <label>Tamanho <input type="range" id="gLen" min="8" max="48" value="20"> <span id="gLenV" class="mono">20</span></label>
+          <label><input type="checkbox" id="gUp" checked> A–Z</label>
+          <label><input type="checkbox" id="gLow" checked> a–z</label>
+          <label><input type="checkbox" id="gNum" checked> 0–9</label>
+          <label><input type="checkbox" id="gSym" checked> Símbolos</label>
+        </div>
+      </div>
+      <div><label for="fNotes">Observações</label><textarea class="field" id="fNotes" placeholder="Porta, servidor, contato do suporte…"></textarea></div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn danger left" id="fDelete" hidden><svg class="i"><use href="#i-trash"/></svg>Excluir</button>
+      <button type="button" class="btn" data-close>Cancelar</button>
+      <button type="submit" class="btn primary">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Diálogo: backup -->
+<dialog id="dlgBackup">
+  <div class="dlg-head">
+    <h2>Backup</h2>
+    <button type="button" class="btn ghost sq" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="dlg-body">
+    <p class="note"><svg class="i"><use href="#i-info"/></svg><span>Os dados ficam salvos só neste navegador. Guarde uma cópia do backup em lugar seguro: ele continua criptografado e só abre com a sua senha mestra.</span></p>
+    <div>
+      <label for="bOut">Backup criptografado atual</label>
+      <textarea class="field mono" id="bOut" readonly style="min-height:6rem;font-size:.72rem"></textarea>
+      <div style="margin-top:.6rem"><button class="btn" id="bCopy"><svg class="i"><use href="#i-copy"/></svg>Copiar backup</button></div>
+    </div>
+    <div class="divider"></div>
+    <div class="stack">
+      <div>
+        <label for="bIn">Restaurar a partir de um backup</label>
+        <textarea class="field mono" id="bIn" placeholder="Cole aqui o texto do backup" style="min-height:5rem;font-size:.72rem"></textarea>
+      </div>
+      <div>
+        <label for="bPass">Senha mestra desse backup</label>
+        <input class="field" type="password" id="bPass" autocomplete="off">
+      </div>
+      <p class="err" id="bErr" role="alert"></p>
+      <button class="btn danger" id="bImport">Restaurar e substituir</button>
+    </div>
+  </div>
+  <div class="dlg-foot"><button class="btn" data-close>Fechar</button></div>
+</dialog>
+
+<!-- Diálogo: trocar senha mestra -->
+<dialog id="dlgMaster">
+  <form id="masterForm" method="dialog" autocomplete="off">
+    <div class="dlg-head">
+      <h2>Trocar senha mestra</h2>
+      <button type="button" class="btn ghost sq" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dlg-body stack">
+      <div><label for="mOld">Senha mestra atual</label><input class="field" type="password" id="mOld" required></div>
+      <div><label for="mNew">Nova senha mestra</label><input class="field" type="password" id="mNew" required minlength="8"></div>
+      <div><label for="mNew2">Confirme a nova senha</label><input class="field" type="password" id="mNew2" required></div>
+      <p class="err" id="mErr" role="alert"></p>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn" data-close>Cancelar</button>
+      <button type="submit" class="btn primary">Trocar senha</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const KEY = "cofre.v1";
+  const THEME_KEY = "cofre.theme";
+  const ITER = 310000;
+  const LOCK_MS = 5 * 60 * 1000;
+  const $ = s => document.querySelector(s);
+  const $$ = s => document.querySelectorAll(s);
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const icon = (id, cls = "i") => `<svg class="${cls}"><use href="#${id}"/></svg>`;
+
+  let state = { entries: [] };
+  let cryptoKey = null, salt = null, lockTimer = null, editingId = null;
+
+  // ---------- tema ----------
+  const mq = matchMedia("(prefers-color-scheme: dark)");
+  const currentTheme = () => document.documentElement.getAttribute("data-theme") || (mq.matches ? "dark" : "light");
+  function paintThemeButtons() {
+    const dark = currentTheme() === "dark";
+    $$("[data-theme-toggle]").forEach(b => {
+      b.innerHTML = icon(dark ? "i-sun" : "i-moon");
+      const t = dark ? "Usar tema claro" : "Usar tema escuro";
+      b.title = t; b.setAttribute("aria-label", t);
+    });
+  }
+  function setTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    try { localStorage.setItem(THEME_KEY, t); } catch {}
+    paintThemeButtons();
+  }
+  $$("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark")));
+  mq.addEventListener?.("change", paintThemeButtons);
+  paintThemeButtons();
+
+  // ---------- tela cheia ----------
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  function paintFsButtons() {
+    const on = !!fsEl();
+    $$("[data-fs-toggle]").forEach(b => {
+      b.hidden = !fsSupported;
+      b.innerHTML = icon(on ? "i-shrink" : "i-expand");
+      const t = on ? "Sair da tela cheia" : "Tela cheia";
+      b.title = t; b.setAttribute("aria-label", t);
+    });
+  }
+  async function toggleFullscreen() {
+    try {
+      if (fsEl()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else {
+        const el = document.documentElement;
+        await (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      }
+    } catch { toast("Tela cheia não disponível neste navegador"); }
+  }
+  $$("[data-fs-toggle]").forEach(b => b.addEventListener("click", toggleFullscreen));
+  document.addEventListener("fullscreenchange", paintFsButtons);
+  document.addEventListener("webkitfullscreenchange", paintFsButtons);
+  paintFsButtons();
+
+  // ---------- storage ----------
+  const readStore = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
+  const writeStore = obj => { try { localStorage.setItem(KEY, JSON.stringify(obj)); return true; } catch { return false; } };
+
+  // ---------- crypto ----------
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function deriveKey(pass, saltBytes, iter = ITER) {
+    const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt: saltBytes, iterations: iter, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function encryptState(key, saltBytes) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(state)));
+    return { v: 1, iter: ITER, salt: b64(saltBytes), iv: b64(iv), data: b64(ct) };
+  }
+  async function decryptBlob(blob, pass) {
+    const s = unb64(blob.salt);
+    const key = await deriveKey(pass, s, blob.iter || ITER);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(blob.iv) }, key, unb64(blob.data));
+    return { key, salt: s, data: JSON.parse(dec.decode(pt)) };
+  }
+  async function save() {
+    const blob = await encryptState(cryptoKey, salt);
+    if (!writeStore(blob)) toast("Não foi possível salvar neste navegador");
+  }
+
+  // ---------- lock screen ----------
+  const isNew = () => !readStore();
+  function setupLockScreen() {
+    const fresh = isNew();
+    $("#confirmWrap").hidden = !fresh;
+    $("#master2").required = fresh;
+    $("#lockTitle").textContent = fresh ? "Crie seu cofre" : "Bem-vindo de volta";
+    $("#lockText").textContent = fresh
+      ? "Escolha uma senha mestra. Ela protege todas as outras e não pode ser recuperada."
+      : "Digite sua senha mestra para abrir o cofre.";
+    $("#lockBtn").textContent = fresh ? "Criar cofre" : "Abrir cofre";
+    $("#master").autocomplete = fresh ? "new-password" : "current-password";
+    $("#lockHint").textContent = fresh ? "Use pelo menos 8 caracteres. Uma frase longa é mais fácil de lembrar." : "";
+    $("#lockErr").textContent = "";
+    $("#master").value = ""; $("#master2").value = "";
+    $("#master").type = "password"; paintPeek($("[data-peek]"), false);
+    setTimeout(() => $("#master").focus(), 50);
+  }
+  function paintPeek(b, shown) {
+    b.innerHTML = icon(shown ? "i-eyeoff" : "i-eye");
+    b.setAttribute("aria-label", shown ? "Ocultar senha" : "Mostrar senha");
+  }
+  $$("[data-peek]").forEach(b => b.addEventListener("click", () => {
+    const f = $(b.dataset.peek), on = f.type === "password";
+    f.type = on ? "text" : "password"; paintPeek(b, on); f.focus();
+  }));
+
+  $("#lockForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const p = $("#master").value, err = $("#lockErr");
+    err.textContent = "";
+    $("#lockBtn").disabled = true;
+    const label = $("#lockBtn").textContent;
+    $("#lockBtn").textContent = "Abrindo…";
+    try {
+      if (isNew()) {
+        if (p.length < 8) throw new Error("A senha mestra precisa ter pelo menos 8 caracteres.");
+        if (p !== $("#master2").value) throw new Error("As senhas não coincidem.");
+        salt = crypto.getRandomValues(new Uint8Array(16));
+        cryptoKey = await deriveKey(p, salt);
+        state = { entries: [] };
+        await save();
+      } else {
+        try {
+          const r = await decryptBlob(readStore(), p);
+          cryptoKey = r.key; salt = r.salt; state = r.data;
+          if (!Array.isArray(state.entries)) state.entries = [];
+        } catch { throw new Error("Senha mestra incorreta."); }
+      }
+      $("#lock").classList.add("unlocking");
+      setTimeout(openApp, 350);
+    } catch (ex) {
+      err.textContent = ex.message;
+      $("#lockBtn").textContent = label;
+    } finally {
+      $("#lockBtn").disabled = false;
+    }
+  });
+
+  function openApp() {
+    $("#lock").classList.remove("unlocking");
+    $("#lock").hidden = true; $("#lockCorner").hidden = true; $("#app").hidden = false;
+    $("#master").value = "";
+    render(); armLock();
+  }
+  function lock(msg) {
+    cryptoKey = null; state = { entries: [] }; salt = null;
+    $$("dialog[open]").forEach(d => d.close());
+    $("#list").innerHTML = "";
+    $("#app").hidden = true; $("#lock").hidden = false; $("#lockCorner").hidden = false;
+    setupLockScreen();
+    if (msg) $("#lockErr").textContent = msg;
+  }
+  function armLock() {
+    clearTimeout(lockTimer);
+    if (cryptoKey) lockTimer = setTimeout(() => lock("Cofre bloqueado por inatividade."), LOCK_MS);
+  }
+  ["click", "keydown", "pointermove", "scroll"].forEach(ev => addEventListener(ev, armLock, { passive: true }));
+  $("#btnLock").onclick = () => lock();
+
+  // Atalhos: "/" busca, Ctrl/Cmd+L bloqueia
+  addEventListener("keydown", e => {
+    if (!cryptoKey || document.querySelector("dialog[open]")) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+    if (e.key === "/" && !typing) { e.preventDefault(); $("#q").focus(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l") { e.preventDefault(); lock(); }
+  });
+
+  // ---------- render ----------
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safeUrl = u => {
+    if (!u) return "";
+    const full = /^[a-z]+:\/\//i.test(u) ? u : "https://" + u;
+    try { const x = new URL(full); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; }
+  };
+  const categories = () => [...new Set(state.entries.map(e => e.cat?.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const initials = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  const prettyUrl = u => u.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+
+  function bitsOf(p) {
+    let pool = 0;
+    if (/[a-z]/.test(p)) pool += 26; if (/[A-Z]/.test(p)) pool += 26; if (/\d/.test(p)) pool += 10; if (/[^a-zA-Z0-9]/.test(p)) pool += 20;
+    return p.length * Math.log2(pool || 1);
+  }
+
+  function renderStats() {
+    $("#sTotal").textContent = state.entries.length;
+    $("#sCats").textContent = categories().length;
+    const weak = state.entries.filter(e => e.pass && bitsOf(e.pass) < 40).length;
+    $("#sWeak").textContent = weak;
+    $("#sWeak").classList.toggle("warn", weak > 0);
+  }
+
+  function render() {
+    renderStats();
+    const cats = categories();
+    const sel = $("#catFilter"), cur = sel.value;
+    sel.innerHTML = `<option value="">Todas as categorias</option>` + cats.map(c => `<option>${esc(c)}</option>`).join("");
+    sel.value = cats.includes(cur) ? cur : "";
+    $("#catList").innerHTML = cats.map(c => `<option value="${esc(c)}">`).join("");
+
+    const q = $("#q").value.trim().toLowerCase(), cf = sel.value;
+    const items = state.entries
+      .filter(e => !cf || (e.cat || "").trim() === cf)
+      .filter(e => !q || [e.name, e.user, e.url, e.cat, e.notes].some(v => (v || "").toLowerCase().includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+
+    const list = $("#list");
+    if (!state.entries.length) {
+      $("#count").hidden = true; $("#thead").hidden = true;
+      list.innerHTML = `<div class="empty"><div class="logo">${icon("i-shield")}</div><h2>Seu cofre está vazio</h2><p>Adicione o primeiro sistema com endereço, usuário e senha. Tudo é criptografado antes de ser salvo.</p><button class="btn primary" id="emptyNew">${icon("i-plus")}Adicionar sistema</button></div>`;
+      $("#emptyNew").onclick = () => openEntry();
+      return;
+    }
+    $("#count").hidden = false;
+    $("#count").textContent = items.length === state.entries.length
+      ? `${items.length} ${items.length === 1 ? "sistema" : "sistemas"}`
+      : `${items.length} de ${state.entries.length} sistemas`;
+    if (!items.length) {
+      $("#thead").hidden = true;
+      list.innerHTML = `<div class="empty"><h2>Nada encontrado</h2><p>Nenhum sistema corresponde a essa busca ou filtro.</p></div>`;
+      return;
+    }
+    $("#thead").hidden = false;
+
+    const groups = {};
+    items.forEach(e => { const g = (e.cat || "").trim() || "Sem categoria"; (groups[g] ||= []).push(e); });
+    const order = Object.keys(groups).sort((a, b) => a === "Sem categoria" ? 1 : b === "Sem categoria" ? -1 : a.localeCompare(b, "pt-BR"));
+    list.innerHTML = order.map(g => `
+      <section class="group"><div class="group-h">${esc(g)}<span class="badge">${groups[g].length}</span></div>
+      ${groups[g].map(e => {
+        const u = safeUrl(e.url);
+        return `<div class="row" data-id="${esc(e.id)}">
+          <div class="sys"><span class="av" aria-hidden="true">${esc(initials(e.name))}</span><div class="t"><strong title="${esc(e.name)}">${esc(e.name)}</strong>
+            ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(u)}"><span>${esc(prettyUrl(e.url))}</span>${icon("i-ext")}</a>` : `<span class="small">sem endereço</span>`}</div></div>
+          <div class="cell usr"><span class="lbl">Usuário</span><span class="v" title="${esc(e.user)}">${esc(e.user) || '<span class="small">—</span>'}</span>
+            ${e.user ? `<button class="btn ghost sm sq" data-act="cu" title="Copiar usuário" aria-label="Copiar usuário">${icon("i-copy")}</button>` : ""}</div>
+          <div class="cell pwd"><span class="lbl">Senha</span><span class="v mono pw" data-pw>${e.pass ? "••••••••••" : '<span class="small">—</span>'}</span>
+            ${e.pass ? `<button class="btn ghost sm sq" data-act="show" title="Mostrar senha" aria-label="Mostrar senha">${icon("i-eye")}</button><button class="btn ghost sm sq" data-act="cp" title="Copiar senha" aria-label="Copiar senha">${icon("i-copy")}</button>` : ""}</div>
+          <div class="actions"><button class="btn sm sq" data-act="edit" title="Editar" aria-label="Editar">${icon("i-edit")}</button></div>
+        </div>`;
+      }).join("")}</section>`).join("");
+  }
+
+  $("#list").addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const row = b.closest(".row"), item = state.entries.find(x => x.id === row.dataset.id);
+    if (!item) return;
+    const act = b.dataset.act;
+    if (act === "cu") copy(item.user, "Usuário copiado");
+    if (act === "cp") copy(item.pass, "Senha copiada. Será apagada da área de transferência em 30 s", true);
+    if (act === "edit") openEntry(item);
+    if (act === "show") {
+      const s = row.querySelector("[data-pw]"), on = !b.dataset.on;
+      const set = v => {
+        s.textContent = v ? item.pass : "••••••••••";
+        b.innerHTML = icon(v ? "i-eyeoff" : "i-eye");
+        b.title = v ? "Ocultar senha" : "Mostrar senha"; b.setAttribute("aria-label", b.title);
+        if (v) b.dataset.on = "1"; else delete b.dataset.on;
+      };
+      set(on);
+      if (on) setTimeout(() => { if (b.isConnected && b.dataset.on) set(false); }, 15000);
+    }
+  });
+  $("#q").addEventListener("input", render);
+  $("#catFilter").addEventListener("change", render);
+
+  // ---------- clipboard & toast ----------
+  let clipTimer;
+  async function copy(text, msg, sensitive) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      const t = document.createElement("textarea");
+      t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      try { ok = document.execCommand("copy"); } catch {}
+      t.remove();
+    }
+    toast(ok ? msg : "Não foi possível copiar. Use Mostrar e copie manualmente.", ok);
+    if (ok && sensitive) {
+      clearTimeout(clipTimer);
+      clipTimer = setTimeout(() => { navigator.clipboard?.writeText(" ").catch(() => {}); }, 30000);
+    }
+  }
+  let toastTimer;
+  function toast(m, ok) {
+    const t = $("#toast");
+    t.innerHTML = (ok ? icon("i-check") : "") + `<span>${esc(m)}</span>`;
+    t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  // ---------- generator & strength ----------
+  const SETS = { up: "ABCDEFGHJKLMNPQRSTUVWXYZ", low: "abcdefghijkmnopqrstuvwxyz", num: "23456789", sym: "!@#$%&*-_=+?.:;" };
+  function rand(n) { const a = new Uint32Array(1); const lim = Math.floor(0x100000000 / n) * n; do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; }
+  function setFieldShown(v) {
+    $("#fPass").type = v ? "text" : "password";
+    $("#fShow").innerHTML = icon(v ? "i-eyeoff" : "i-eye");
+    const t = v ? "Ocultar senha" : "Mostrar senha";
+    $("#fShow").title = t; $("#fShow").setAttribute("aria-label", t);
+  }
+  function generate() {
+    const len = +$("#gLen").value;
+    const chosen = [["up", "#gUp"], ["low", "#gLow"], ["num", "#gNum"], ["sym", "#gSym"]].filter(([, id]) => $(id).checked).map(([k]) => SETS[k]);
+    if (!chosen.length) { toast("Marque pelo menos um tipo de caractere"); return; }
+    const all = chosen.join("");
+    const out = chosen.map(s => s[rand(s.length)]);
+    while (out.length < len) out.push(all[rand(all.length)]);
+    for (let i = out.length - 1; i > 0; i--) { const j = rand(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+    $("#fPass").value = out.join(""); setFieldShown(true);
+    strength();
+  }
+  function strength() {
+    const p = $("#fPass").value;
+    const bits = bitsOf(p);
+    const [w, c, t] = !p ? [0, "var(--bad)", ""]
+      : bits < 40 ? [25, "var(--bad)", "Fraca"]
+      : bits < 65 ? [55, "var(--warn)", "Razoável"]
+      : bits < 90 ? [80, "var(--ok)", "Forte"] : [100, "var(--ok)", "Muito forte"];
+    $("#meterBar").style.width = w + "%"; $("#meterBar").style.background = c;
+    $("#meterText").textContent = t; $("#meterText").style.color = c;
+  }
+  $("#gLen").oninput = () => $("#gLenV").textContent = $("#gLen").value;
+  $("#fGen").onclick = generate;
+  $("#fPass").oninput = strength;
+  $("#fShow").onclick = () => setFieldShown($("#fPass").type === "password");
+
+  // ---------- entry dialog ----------
+  function openEntry(item) {
+    editingId = item?.id || null;
+    $("#entryTitle").textContent = item ? "Editar sistema" : "Adicionar sistema";
+    $("#fName").value = item?.name || ""; $("#fCat").value = item?.cat || ($("#catFilter").value || "");
+    $("#fUrl").value = item?.url || ""; $("#fUser").value = item?.user || "";
+    $("#fPass").value = item?.pass || ""; setFieldShown(false);
+    $("#fNotes").value = item?.notes || "";
+    $("#fDelete").hidden = !item;
+    strength();
+    $("#dlgEntry").showModal(); $("#fName").focus();
+  }
+  $("#btnNew").onclick = () => openEntry();
+  $("#entryForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const data = {
+      name: $("#fName").value.trim(), cat: $("#fCat").value.trim(), url: $("#fUrl").value.trim(),
+      user: $("#fUser").value.trim(), pass: $("#fPass").value, notes: $("#fNotes").value.trim(), updated: Date.now()
+    };
+    if (!data.name) return;
+    const wasEditing = !!editingId;
+    if (editingId) Object.assign(state.entries.find(x => x.id === editingId), data);
+    else state.entries.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()), created: Date.now(), ...data });
+    await save(); $("#dlgEntry").close(); render();
+    toast(wasEditing ? "Alterações salvas" : "Sistema adicionado", true);
+  });
+  $("#fDelete").onclick = async () => {
+    const it = state.entries.find(x => x.id === editingId);
+    if (!it || !confirm(`Excluir "${it.name}"? Isso não pode ser desfeito.`)) return;
+    state.entries = state.entries.filter(x => x.id !== editingId);
+    await save(); $("#dlgEntry").close(); render(); toast("Sistema excluído", true);
+  };
+
+  // ---------- backup ----------
+  $("#btnBackup").onclick = () => {
+    $("#bOut").value = JSON.stringify(readStore());
+    $("#bIn").value = ""; $("#bPass").value = ""; $("#bErr").textContent = "";
+    $("#dlgBackup").showModal();
+  };
+  $("#bCopy").onclick = () => copy($("#bOut").value, "Backup copiado");
+  $("#bImport").onclick = async () => {
+    const err = $("#bErr"); err.textContent = "";
+    let blob;
+    try { blob = JSON.parse($("#bIn").value.trim()); if (!blob?.data || !blob?.iv || !blob?.salt) throw 0; }
+    catch { err.textContent = "Esse texto não é um backup válido."; return; }
+    try {
+      const r = await decryptBlob(blob, $("#bPass").value);
+      if (!confirm(`Restaurar ${r.data.entries?.length || 0} sistemas e substituir os ${state.entries.length} atuais?`)) return;
+      cryptoKey = r.key; salt = r.salt; state = { entries: r.data.entries || [] };
+      writeStore(blob);
+      $("#dlgBackup").close(); render();
+      toast("Backup restaurado. A senha mestra agora é a do backup.", true);
+    } catch { err.textContent = "Senha mestra incorreta para esse backup."; }
+  };
+
+  // ---------- change master ----------
+  $("#btnMaster").onclick = () => { $("#masterForm").reset(); $("#mErr").textContent = ""; $("#dlgMaster").showModal(); $("#mOld").focus(); };
+  $("#masterForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("#mErr"); err.textContent = "";
+    try { await decryptBlob(readStore(), $("#mOld").value); } catch { err.textContent = "A senha mestra atual está incorreta."; return; }
+    const n = $("#mNew").value;
+    if (n.length < 8) { err.textContent = "A nova senha precisa ter pelo menos 8 caracteres."; return; }
+    if (n !== $("#mNew2").value) { err.textContent = "As novas senhas não coincidem."; return; }
+    salt = crypto.getRandomValues(new Uint8Array(16));
+    cryptoKey = await deriveKey(n, salt);
+    await save(); $("#dlgMaster").close(); toast("Senha mestra trocada", true);
+  });
+
+  $$("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+
+  if (!window.crypto?.subtle) {
+    $("#lockErr").textContent = "Este navegador não oferece criptografia segura. Abra a página em um navegador atualizado.";
+    $("#lockBtn").disabled = true;
+  }
+  setupLockScreen();
+})();
+</script>
+</body>
+</html>
